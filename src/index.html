@@ -31,6 +31,13 @@
             font-size: 3em;
             margin-bottom: 20px;
         }
+        
+        .scores {
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
 
         .board {
             display: grid;
@@ -51,44 +58,19 @@
             cursor: pointer;
             transition: background 0.3s ease;
             border-radius: 10px;
-            position: relative;
         }
 
-        .cell:hover {
+        .cell:not(.occupied):hover {
             background: rgba(255, 255, 255, 0.4);
         }
 
-        .cell .x, .cell .o {
-            position: relative;
-            text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        .cell.occupied {
+            cursor: not-allowed;
         }
 
-        .cell .x::before, .cell .x::after, .cell .o::before, .cell .o::after {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 50%;
-            width: 100%;
-            height: 4px;
-            background: rgba(255, 255, 255, 0.5);
-            transform: translateY(-50%);
-            z-index: 1;
+        .cell.winning {
+            background: rgba(255, 255, 0, 0.5);
         }
-
-        .cell .x::after {
-            transform: translateY(-50%) rotate(90deg);
-        }
-        
-        .cell .o::before {
-            border-radius: 50%;
-            width: 80%;
-            height: 80%;
-            left: 10%;
-            top: 10%;
-            border: 4px solid rgba(255, 255, 255, 0.5);
-            background: transparent;
-        }
-
 
         .status {
             font-size: 1.5em;
@@ -119,17 +101,26 @@
         const root = document.getElementById('root');
         let board = Array(9).fill(null);
         let winner = null;
+        let winningLine = null;
+        let gameActive = true;
+        let scores = { X: 0, O: 0 };
 
         function render() {
+            const statusText = winner 
+                ? (winner === 'draw' ? "It's a draw!" : `Winner: ${winner}`)
+                : "Your Turn";
+
             root.innerHTML = `
                 <h1>Tic Tac Toe</h1>
-                <div class="status">
-                    ${winner ? (winner === 'draw' ? "It's a draw!" : `Winner: ${winner}`) : 'Your Turn'}
+                <div class="scores">
+                    <div>Player (X): ${scores.X}</div>
+                    <div>AI (O): ${scores.O}</div>
                 </div>
-                <div class="board">
+                <div class="status">${statusText}</div>
+                <div class="board" style="pointer-events: ${gameActive ? 'auto' : 'none'};">
                     ${board.map((cell, index) => `
-                        <div class="cell" data-index="${index}">
-                            ${cell ? `<span class="${cell.toLowerCase()}">${cell}</span>` : ''}
+                        <div class="cell ${cell ? 'occupied' : ''} ${winningLine?.includes(index) ? 'winning' : ''}" data-index="${index}">
+                            ${cell || ''}
                         </div>
                     `).join('')}
                 </div>
@@ -137,37 +128,59 @@
             `;
         }
 
-        async function handleClick(e) {
-            if (e.target.classList.contains('cell')) {
-                const index = parseInt(e.target.dataset.index);
-                if (board[index] || winner) {
-                    return;
-                }
+        async function handleCellClick(e) {
+            const cell = e.target;
+            if (!cell.classList.contains('cell') || cell.classList.contains('occupied') || !gameActive) {
+                return;
+            }
 
-                board[index] = 'X';
-                render();
+            const index = parseInt(cell.dataset.index);
+            
+            gameActive = false;
 
-                const response = await fetch('/move', {
+            try {
+                const response = await fetch('/play', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ board, move: index })
                 });
+
+                if (!response.ok) {
+                    throw new Error('Server error');
+                }
+
                 const data = await response.json();
                 board = data.board;
                 winner = data.winner;
-                render();
+                winningLine = data.winning_line;
+
+                if (winner && winner !== 'draw') {
+                    scores[winner]++;
+                    gameActive = false;
+                } else if (!winner) {
+                    gameActive = true;
+                }
+
+            } catch (error) {
+                console.error("Error during move:", error);
+                gameActive = true;
             }
+            
+            render();
         }
 
         function handleRestart() {
             board = Array(9).fill(null);
             winner = null;
+            winningLine = null;
+            gameActive = true;
             render();
         }
 
-        root.addEventListener('click', handleClick);
         root.addEventListener('click', (e) => {
-            if (e.target.classList.contains('restart-btn')) {
+            if (e.target.classList.contains('cell')) {
+                handleCellClick(e);
+            } else if (e.target.classList.contains('restart-btn')) {
                 handleRestart();
             }
         });
