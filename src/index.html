@@ -1,12 +1,178 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hello World</title>
-  </head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(to right, #6D5BBA, #8D58BF);
+            color: #fff;
+            margin: 0;
+        }
 
-  <body>
-    <h1>Hello World</h1>
-  </body>
+        #root {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3em;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            border-radius: 10px;
+            position: relative;
+        }
+
+        .cell:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .cell .x, .cell .o {
+            position: relative;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .cell .x::before, .cell .x::after, .cell .o::before, .cell .o::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        .cell .x::after {
+            transform: translateY(-50%) rotate(90deg);
+        }
+        
+        .cell .o::before {
+            border-radius: 50%;
+            width: 80%;
+            height: 80%;
+            left: 10%;
+            top: 10%;
+            border: 4px solid rgba(255, 255, 255, 0.5);
+            background: transparent;
+        }
+
+
+        .status {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            min-height: 1.5em;
+        }
+
+        .restart-btn {
+            padding: 15px 30px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            background: #fff;
+            color: #6D5BBA;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .restart-btn:hover {
+            background: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        const root = document.getElementById('root');
+        let board = Array(9).fill(null);
+        let winner = null;
+
+        function render() {
+            root.innerHTML = `
+                <h1>Tic Tac Toe</h1>
+                <div class="status">
+                    ${winner ? (winner === 'draw' ? "It's a draw!" : `Winner: ${winner}`) : 'Your Turn'}
+                </div>
+                <div class="board">
+                    ${board.map((cell, index) => `
+                        <div class="cell" data-index="${index}">
+                            ${cell ? `<span class="${cell.toLowerCase()}">${cell}</span>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+                <button class="restart-btn">Restart Game</button>
+            `;
+        }
+
+        async function handleClick(e) {
+            if (e.target.classList.contains('cell')) {
+                const index = parseInt(e.target.dataset.index);
+                if (board[index] || winner) {
+                    return;
+                }
+
+                board[index] = 'X';
+                render();
+
+                const response = await fetch('/move', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ board, move: index })
+                });
+                const data = await response.json();
+                board = data.board;
+                winner = data.winner;
+                render();
+            }
+        }
+
+        function handleRestart() {
+            board = Array(9).fill(null);
+            winner = null;
+            render();
+        }
+
+        root.addEventListener('click', handleClick);
+        root.addEventListener('click', (e) => {
+            if (e.target.classList.contains('restart-btn')) {
+                handleRestart();
+            }
+        });
+
+        render();
+    </script>
+</body>
 </html>
